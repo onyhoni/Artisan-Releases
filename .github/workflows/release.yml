@@ -21,8 +21,9 @@ jobs:
           tag=${GITHUB_REF_NAME#delivery/}
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           base=Artisan-${tag#v}
-          files=()
-          for file in "$base-Windows-x64.zip" "$base-macOS-Universal.dmg"; do
+          jq -e --arg v "${tag#v}" '.version == $v and (.platforms | length == 3)' latest.json
+          files=(latest.json)
+          for file in "$base-Windows-x64.zip" "$base-macOS-Universal.dmg" "$base-Windows-x64-setup.exe" "$base-macOS-Universal.app.tar.gz"; do
             test -s "$file"
             sha256sum "$file" | diff - "$file.sha256"
             files+=("$file" "$file.sha256")
