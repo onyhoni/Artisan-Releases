@@ -1,0 +1,34 @@
+name: Publish Artisan
+on:
+  push:
+    branches: ['delivery/v*']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.deleted == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify packages and publish on the main branch
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag=${GITHUB_REF_NAME#delivery/}
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          base=Artisan-${tag#v}
+          files=()
+          for file in "$base-Windows-x64.zip" "$base-macOS-Universal.dmg"; do
+            test -s "$file"
+            sha256sum "$file" | diff - "$file.sha256"
+            files+=("$file" "$file.sha256")
+          done
+          unzip -t "$base-Windows-x64.zip"
+          gh release create "$tag" "${files[@]}" --target main --draft \
+            --title "Artisan $tag • Windows dan macOS" --notes-file ../README.md
+          gh release edit "$tag" --draft=false
+          gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$GITHUB_REF_NAME"
